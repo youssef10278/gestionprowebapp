@@ -1,0 +1,50 @@
+{
+  "name": "gestionpro-web",
+  "version": "1.0.0",
+  "description": "Application web de gestion commerciale moderne pour les PME",
+  "main": "start.js",
+  "scripts": {
+    "start": "node start.js",
+    "install-backend": "node install-backend.js",
+    "test-backend": "node test-backend.js",
+    "dev:backend": "cd backend && npm run dev",
+    "dev:frontend": "cd frontend && npm run dev",
+    "build:backend": "cd backend && npm run build",
+    "build:frontend": "cd frontend && npm run build",
+    "migrate": "cd scripts && node migrate-sqlite-to-postgres.js",
+    "setup": "npm run install-backend",
+    "postinstall": "echo '🚀 Installation terminée! Lancez: npm start'"
+  },
+  "keywords": [
+    "gestion",
+    "commerce",
+    "pos",
+    "caisse",
+    "facturation",
+    "stock",
+    "clients",
+    "ventes",
+    "maroc",
+    "pme"
+  ],
+  "author": "GestionPro Team",
+  "license": "PROPRIETARY",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/votre-username/gestionpro-web.git"
+  },
+  "bugs": {
+    "url": "https://github.com/votre-username/gestionpro-web/issues"
+  },
+  "homepage": "https://github.com/votre-username/gestionpro-web#readme",
+  "devDependencies": {
+    "better-sqlite3": "^9.2.2"
+  },
+  "workspaces": [
+    "backend",
+    "frontend"
+  ]
+}

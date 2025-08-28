@@ -1,0 +1,432 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ===== MODÈLES UTILISATEURS =====
+model User {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  passwordHash String   @map("password_hash")
+  role         UserRole @default(VENDEUR)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  sales          Sale[]
+  creditPayments CreditPayment[]
+  expenses       Expense[]
+  stockMovements StockMovement[]
+
+  @@map("users")
+}
+
+enum UserRole {
+  PROPRIETAIRE
+  VENDEUR
+}
+
+// ===== MODÈLES PRODUITS =====
+model Product {
+  id              String   @id @default(cuid())
+  barcode         String?  @unique
+  name            String
+  purchasePrice   Float    @default(0) @map("purchase_price")
+  priceRetail     Float    @map("price_retail")
+  priceWholesale  Float    @map("price_wholesale")
+  priceCarton     Float    @default(0) @map("price_carton")
+  stock           Int      @default(0)
+  alertThreshold  Int      @default(0) @map("alert_threshold")
+  piecesPerCarton Int      @default(0) @map("pieces_per_carton")
+  category        String?
+  imagePath       String?  @map("image_path")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  saleItems      SaleItem[]
+  invoiceItems   InvoiceItem[]
+  quoteItems     QuoteItem[]
+  stockLots      StockLot[]
+  stockMovements StockMovement[]
+  returnItems    ReturnItem[]
+
+  @@map("products")
+}
+
+// ===== MODÈLES CLIENTS =====
+model Client {
+  id            String  @id @default(cuid())
+  name          String
+  phone         String?
+  address       String?
+  creditBalance Float   @default(0) @map("credit_balance")
+  ice           String? // Identifiant Commun de l'Entreprise (Maroc)
+  isActive      Boolean @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  sales          Sale[]
+  quotes         Quote[]
+  creditPayments CreditPayment[]
+
+  @@unique([name, phone])
+  @@map("clients")
+}
+
+// ===== MODÈLES VENTES =====
+model Sale {
+  id               String      @id @default(cuid())
+  clientId         String?     @map("client_id")
+  userId           String      @map("user_id")
+  totalAmount      Float       @map("total_amount")
+  amountPaidCash   Float       @map("amount_paid_cash")
+  amountPaidCredit Float       @map("amount_paid_credit")
+  saleDate         DateTime    @default(now()) @map("sale_date")
+  status           SaleStatus  @default(COMPLETED)
+  originalSaleId   String?     @map("original_sale_id")
+  ticketNumber     String      @unique @map("ticket_number")
+  hasReturns       Boolean     @default(false) @map("has_returns")
+  paymentMethod    PaymentMethod @default(CASH) @map("payment_method")
+  createdAt        DateTime    @default(now()) @map("created_at")
+  updatedAt        DateTime    @updatedAt @map("updated_at")
+
+  // Relations
+  client        Client?     @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  user          User        @relation(fields: [userId], references: [id])
+  originalSale  Sale?       @relation("SaleCorrections", fields: [originalSaleId], references: [id])
+  corrections   Sale[]      @relation("SaleCorrections")
+  items         SaleItem[]
+  returns       Return[]
+
+  @@map("sales")
+}
+
+model SaleItem {
+  id         String  @id @default(cuid())
+  saleId     String  @map("sale_id")
+  productId  String  @map("product_id")
+  quantity   Int
+  unitPrice  Float   @map("unit_price")
+  totalPrice Float   @map("total_price")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  // Relations
+  sale    Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
+
+  @@map("sale_items")
+}
+
+enum SaleStatus {
+  COMPLETED
+  RETURNED
+  CORRECTED
+}
+
+enum PaymentMethod {
+  CASH
+  CHECK
+  CREDIT
+  MIXED
+}
+
+// ===== MODÈLES CRÉDITS =====
+model CreditPayment {
+  id          String   @id @default(cuid())
+  clientId    String   @map("client_id")
+  userId      String   @map("user_id")
+  amountPaid  Float    @map("amount_paid")
+  paymentDate DateTime @default(now()) @map("payment_date")
+  note        String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  // Relations
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@map("credit_payments")
+}
+
+// ===== MODÈLES FACTURES =====
+model Invoice {
+  id            String   @id @default(cuid())
+  invoiceNumber String   @unique @map("invoice_number")
+  clientName    String?  @map("client_name")
+  clientAddress String?  @map("client_address")
+  clientPhone   String?  @map("client_phone")
+  clientIce     String?  @map("client_ice")
+  subtotalHt    Float    @default(0) @map("subtotal_ht")
+  tvaRate       Float    @default(20) @map("tva_rate")
+  tvaAmount     Float    @default(0) @map("tva_amount")
+  totalAmount   Float    @map("total_amount")
+  invoiceDate   DateTime @default(now()) @map("invoice_date")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  items InvoiceItem[]
+
+  @@map("invoices")
+}
+
+model InvoiceItem {
+  id          String  @id @default(cuid())
+  invoiceId   String  @map("invoice_id")
+  productId   String? @map("product_id")
+  description String
+  quantity    Int
+  unitPrice   Float   @map("unit_price")
+  unit        String  @default("piece")
+  lineTotal   Float   @map("line_total")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  // Relations
+  invoice Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id])
+
+  @@map("invoice_items")
+}
+
+// ===== MODÈLES DEVIS =====
+model Quote {
+  id             String      @id @default(cuid())
+  number         String      @unique
+  clientId       String?     @map("client_id")
+  clientName     String      @map("client_name")
+  clientPhone    String?     @map("client_phone")
+  clientAddress  String?     @map("client_address")
+  dateCreated    DateTime    @default(now()) @map("date_created")
+  dateValidity   DateTime    @map("date_validity")
+  validityDays   Int         @default(30) @map("validity_days")
+  status         QuoteStatus @default(DRAFT)
+  subtotal       Float       @default(0)
+  discountType   DiscountType? @map("discount_type")
+  discountValue  Float?      @default(0) @map("discount_value")
+  discountAmount Float?      @default(0) @map("discount_amount")
+  totalAmount    Float       @map("total_amount")
+  notes          String?
+  conditions     String?
+  createdBy      String      @default("system") @map("created_by")
+  convertedSaleId String?    @map("converted_sale_id")
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
+
+  // Relations
+  client Client?     @relation(fields: [clientId], references: [id])
+  items  QuoteItem[]
+
+  @@map("quotes")
+}
+
+model QuoteItem {
+  id              String        @id @default(cuid())
+  quoteId         String        @map("quote_id")
+  productId       String?       @map("product_id")
+  productName     String        @map("product_name")
+  productReference String?      @map("product_reference")
+  quantity        Int
+  unitPrice       Float         @map("unit_price")
+  lineTotal       Float         @map("line_total")
+  discountType    DiscountType? @map("discount_type")
+  discountValue   Float?        @default(0) @map("discount_value")
+  discountAmount  Float?        @default(0) @map("discount_amount")
+  finalPrice      Float         @map("final_price")
+  notes           String?
+  createdAt       DateTime      @default(now()) @map("created_at")
+
+  // Relations
+  quote   Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id])
+
+  @@map("quote_items")
+}
+
+enum QuoteStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CONVERTED
+}
+
+enum DiscountType {
+  PERCENTAGE
+  AMOUNT
+}
+
+// ===== MODÈLES RETOURS =====
+model Return {
+  id           String     @id @default(cuid())
+  saleId       String     @map("sale_id")
+  returnDate   DateTime   @default(now()) @map("return_date")
+  totalAmount  Float      @map("total_amount")
+  reason       String?
+  status       ReturnStatus @default(PENDING)
+  processedBy  String?    @map("processed_by")
+  processedAt  DateTime?  @map("processed_at")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  // Relations
+  sale  Sale         @relation(fields: [saleId], references: [id])
+  items ReturnItem[]
+
+  @@map("returns")
+}
+
+model ReturnItem {
+  id            String  @id @default(cuid())
+  returnId      String  @map("return_id")
+  productId     String  @map("product_id")
+  quantityReturned Int  @map("quantity_returned")
+  unitPrice     Float   @map("unit_price")
+  totalPrice    Float   @map("total_price")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  // Relations
+  return  Return  @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
+
+  @@map("return_items")
+}
+
+enum ReturnStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  PROCESSED
+}
+
+// ===== MODÈLES STOCKS =====
+model StockLot {
+  id            String    @id @default(cuid())
+  productId     String    @map("product_id")
+  lotNumber     String    @map("lot_number")
+  quantity      Int       @default(0)
+  purchasePrice Float     @map("purchase_price")
+  purchaseDate  DateTime  @default(now()) @map("purchase_date")
+  supplierId    String?   @map("supplier_id")
+  expiryDate    DateTime? @map("expiry_date")
+  status        LotStatus @default(AVAILABLE)
+  notes         String?
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  // Relations
+  product        Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  supplier       Supplier?       @relation(fields: [supplierId], references: [id])
+  stockMovements StockMovement[]
+
+  @@map("stock_lots")
+}
+
+model StockMovement {
+  id            String         @id @default(cuid())
+  productId     String         @map("product_id")
+  lotId         String?        @map("lot_id")
+  movementType  MovementType   @map("movement_type")
+  quantity      Int
+  unitCost      Float          @default(0) @map("unit_cost")
+  referenceType ReferenceType? @map("reference_type")
+  referenceId   String?        @map("reference_id")
+  movementDate  DateTime       @default(now()) @map("movement_date")
+  userId        String?        @map("user_id")
+  notes         String?
+  createdAt     DateTime       @default(now()) @map("created_at")
+
+  // Relations
+  product Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  lot     StockLot? @relation(fields: [lotId], references: [id], onDelete: SetNull)
+  user    User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("stock_movements")
+}
+
+enum LotStatus {
+  AVAILABLE
+  RESERVED
+  EXPIRED
+  SOLD_OUT
+}
+
+enum MovementType {
+  IN
+  OUT
+  ADJUSTMENT
+  TRANSFER
+}
+
+enum ReferenceType {
+  SALE
+  PURCHASE
+  RETURN
+  ADJUSTMENT
+  MIGRATION
+}
+
+// ===== MODÈLES FOURNISSEURS =====
+model Supplier {
+  id        String   @id @default(cuid())
+  name      String
+  contact   String?
+  phone     String?
+  email     String?
+  address   String?
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  stockLots StockLot[]
+
+  @@map("suppliers")
+}
+
+// ===== MODÈLES DÉPENSES =====
+model Expense {
+  id          String        @id @default(cuid())
+  description String
+  amount      Float
+  category    String
+  date        DateTime      @default(now())
+  paymentMethod String      @map("payment_method")
+  receipt     String?
+  notes       String?
+  userId      String        @map("user_id")
+  status      ExpenseStatus @default(PENDING)
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("expenses")
+}
+
+enum ExpenseStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// ===== MODÈLES PARAMÈTRES =====
+model Setting {
+  key       String   @id
+  value     String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("settings")
+}
